@@ -15,8 +15,11 @@
 package cmd
 
 import (
+	"bytes"
+	"context"
 	"github.com/spf13/cobra"
 
+	"cuelang.org/go/encoding/openapi"
 	"cuelang.org/go/internal/encoding"
 	"cuelang.org/go/internal/filetypes"
 )
@@ -32,7 +35,7 @@ Printing is skipped if validation fails.
 
 The --expression flag is used to only print parts of a configuration.
 `,
-		RunE: mkRunE(c, runDef),
+		RunE: mkRunE(c, runDefDummy),
 	}
 
 	addOutFlags(cmd.Flags(), true)
@@ -58,6 +61,66 @@ func runDef(cmd *Command, args []string) error {
 	}
 
 	e, err := encoding.NewEncoder(cmd.ctx, b.outFile, b.encConfig)
+	if err != nil {
+		return err
+	}
+
+	iter := b.instances()
+	defer iter.close()
+	for iter.scan() {
+		var err error
+		if f := iter.file(); f != nil {
+			err = e.EncodeFile(f)
+		} else {
+			err = e.Encode(iter.value())
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := iter.err(); err != nil {
+		return err
+	}
+
+	if err := e.Close(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func runDefDummy(cmd *Command, args []string) error {
+	return nil
+}
+
+func RunDef(path string, buf *bytes.Buffer, opCfg *openapi.Config) error {
+	cmd, err := New([]string{"def", "--out", "openapi+yaml"})
+	if err != nil {
+		return err
+	}
+
+	ctx := context.TODO()
+
+	if err := cmd.Run(ctx); err != nil {
+		// if err != ErrPrintedError {
+		// 	errors.Print(os.Stderr, err, &errors.Config{
+		// 		Cwd:     rootWorkingDir(),
+		// 		ToSlash: testing.Testing(),
+		// 	})
+		// }
+		// return 1
+		return err
+	}
+
+	b, err := parseArgs(cmd, []string{path}, &config{mode: filetypes.Def})
+	if err != nil {
+		return err
+	}
+
+
+	cfg :=  b.encConfig
+	cfg.Stdout = buf
+
+	e, err := encoding.NewEncoder2(cmd.ctx, b.outFile, cfg, opCfg)
 	if err != nil {
 		return err
 	}

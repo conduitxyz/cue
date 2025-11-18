@@ -70,6 +70,11 @@ func (e Encoder) Close() error {
 
 // NewEncoder writes content to the file with the given specification.
 func NewEncoder(ctx *cue.Context, f *build.File, cfg *Config) (*Encoder, error) {
+	return NewEncoder2(ctx, f, cfg, nil)
+}
+
+// NewEncoder writes content to the file with the given specification.
+func NewEncoder2(ctx *cue.Context, f *build.File, cfg *Config, openapiCfg *openapi.Config) (*Encoder, error) {
 	w, close := writer(f, cfg)
 	e := &Encoder{
 		ctx:   ctx,
@@ -81,7 +86,10 @@ func NewEncoder(ctx *cue.Context, f *build.File, cfg *Config) (*Encoder, error) 
 	case "":
 	case build.OpenAPI:
 		// TODO: get encoding options
-		cfg := &openapi.Config{}
+		cfg := openapiCfg
+		if cfg == nil {
+			cfg = &openapi.Config{}
+		}
 		e.interpret = func(v cue.Value) (*ast.File, error) {
 			return openapi.Generate(v, cfg)
 		}

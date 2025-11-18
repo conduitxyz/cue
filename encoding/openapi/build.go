@@ -934,6 +934,7 @@ func (b *builder) number(v cue.Value) {
 		// TODO: extract format from specific type.
 
 	default:
+		return
 		b.failf(v, "unsupported op for number %v", op)
 	}
 }
